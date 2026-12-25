@@ -123,6 +123,14 @@ def flag_word(word_id: int, body: Flag):
         quiz.set_flag(con, word_id, body.flag)
 
 
+@app.get("/api/backup")
+def backup():
+    """Every list with its flags and progress, in the form the browser version restores."""
+    with connect() as con:
+        return {"app": "study-bee", "lists": [quiz.export(con, r["id"], r["name"])
+                                              for r in con.execute("SELECT id, name FROM lists ORDER BY id").fetchall()]}
+
+
 @app.post("/api/import")
 def import_file(file: UploadFile):
     data = file.file.read(MAX_UPLOAD + 1)

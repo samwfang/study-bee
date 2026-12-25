@@ -1,6 +1,8 @@
+import { Ear } from './backend.js';
+
 /**
  * Live spelling. While listening, letters arrive through onletters as they are spoken.
- * Audio goes only to this app's own server, and only while listening.
+ * Audio goes only to the ear, and only while listening.
  */
 export class Mic {
   listening = false;
@@ -31,19 +33,16 @@ export class Mic {
     this.context.createMediaStreamSource(this.stream).connect(node);
     this.context.resume();
 
-    this.socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/hear`);
-    this.socket.onmessage = e => this.#reply(JSON.parse(e.data));
-    await new Promise((ok, fail) => {
-      this.socket.onopen = ok;
-      this.socket.onclose = this.socket.onerror = () => fail(new Error("Can't reach the app. Is it still running?"));
-    });
-    this.socket.onclose = this.socket.onerror = () => this.close();
+    this.ear = new Ear(reply => this.#reply(reply), () => this.close());
+    await this.ear.open();
+    if (this.closed) return this.ear.close();
+    this.opened = true;
   }
 
   #heard({ pcm, level }) {
     if (this.muted()) { this.#recent = []; return; }
     if (this.listening) {
-      this.socket?.send(pcm);
+      this.ear?.hear(pcm);
       this.onlevel(level);
     } else {
       this.#recent = [...this.#recent.slice(-2), pcm];
@@ -56,30 +55,26 @@ export class Mic {
     if (end) this.#ended?.();
   }
 
-  #send(data) {
-    if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(data);
-  }
-
   start() {
     this.context?.resume();
     this.listening = true;
     this.fresh();
-    this.#recent.forEach(pcm => this.#send(pcm));
+    this.#recent.forEach(pcm => this.ear.hear(pcm));
     this.#recent = [];
   }
 
   /** Begin a new stretch: what was said so far is settled or no longer matters. */
   fresh() {
-    this.#send(JSON.stringify({ start: ++this.#n }));
+    this.ear?.start(++this.#n);
   }
 
   /** Wait for the last letters to come through. */
   async settle() {
-    if (this.socket?.readyState !== WebSocket.OPEN) return;
+    if (!this.ear || this.closed) return;
     await new Promise(done => {
       const timer = setTimeout(done, 1500);
       this.#ended = () => { clearTimeout(timer); done(); };
-      this.#send('end');
+      this.ear.finish();
     });
     this.#ended = null;
   }
@@ -100,6 +95,6 @@ export class Mic {
     this.closed = true;
     this.listening = false;
     this.#stopTracks();
-    this.socket?.close();
+    this.ear?.close();
   }
 }

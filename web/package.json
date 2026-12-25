@@ -1,0 +1,13 @@
+{
+  "name": "study-bee-web",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/*.test.js" },
+  "dependencies": {
+    "heic-to": "1.6.7",
+    "onnxruntime-web": "1.31.1",
+    "pdfjs-dist": "6.5.438",
+    "phonemizer": "1.2.1",
+    "vosk-browser": "0.0.8"
+  }
+}

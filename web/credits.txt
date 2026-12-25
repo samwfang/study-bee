@@ -1,0 +1,24 @@
+Spelling uses these, with thanks:
+
+Voice: Kokoro-82M by hexgrad, ONNX version by onnx-community (Apache 2.0)
+Listening: Vosk and vosk-model-small-en-us-0.15 by Alpha Cephei; vosk-browser by Ciaran O'Reilly (Apache 2.0)
+Photo reading: PP-OCR models by PaddlePaddle, packaged by RapidOCR (Apache 2.0)
+Running models: ONNX Runtime by Microsoft (MIT)
+Phonemes: phonemizer.js by Xenova (Apache 2.0), containing eSpeak NG (GPL 3.0, github.com/espeak-ng/espeak-ng)
+PDF: PDF.js by Mozilla (Apache 2.0)
+HEIC photos: heic-to by Hopper Gee, containing libheif (LGPL 3.0, github.com/hoppergee/heic-to)
+Typeface: Inter by Rasmus Andersson (SIL Open Font License 1.1)
+
+Definitions: Free Dictionary API (dictionaryapi.dev), from Wiktionary (CC BY-SA 3.0)
+Sentences: Tatoeba (CC BY 2.0 FR)
+
+CMU Pronouncing Dictionary, Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+copyright notice and this list of conditions are retained. Provided "as is", without warranty of any kind.
+Full text: http://www.speech.cs.cmu.edu/cgi-bin/cmudict
+
+WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.
+Permission to use, copy, modify and distribute this software and database and its documentation for any purpose and
+without fee or royalty is hereby granted, provided that you agree to comply with the copyright notice and statements,
+including the disclaimer. Provided "as is"; Princeton University makes no representations or warranties, express or
+implied. Full text: https://wordnet.princeton.edu/license-and-commercial-use

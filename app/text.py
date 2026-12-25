@@ -87,9 +87,9 @@ def hide(sentence, word):
     return re.sub(r"\w*_____\w*", BLANK, out)
 
 
-def wordnet_hints(word):
-    """(definition, sentence) from WordNet; either may be None."""
-    synsets = wordnet.synsets(word.replace(" ", "_"))
+def wordnet_hints(word, part=None):
+    """(definition, sentence) from WordNet; either may be None. part limits it to n, v, a or r."""
+    synsets = wordnet.synsets(word.replace(" ", "_"), part)
     # "Paris" should mean the city; "bouquet" shouldn't mean a person. Otherwise most common sense first.
     is_name = word[0].isupper()
     synsets.sort(key=lambda s: bool(s.instance_hypernyms()) != is_name)

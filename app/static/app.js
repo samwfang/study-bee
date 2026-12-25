@@ -1,3 +1,4 @@
+import { api, inBrowser, sound, waiting } from './backend.js';
 import { Mic } from './mic.js';
 
 const app = document.getElementById('app');
@@ -32,19 +33,6 @@ function icon(name) {
   return t.content.firstChild;
 }
 
-async function api(path, { method = 'GET', json, body } = {}) {
-  if (json) body = JSON.stringify(json);
-  let res;
-  try {
-    res = await fetch('/api' + path, { method, body, headers: json ? { 'Content-Type': 'application/json' } : {} });
-  } catch {
-    throw new Error("Can't reach the app. Is it still running?");
-  }
-  const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(typeof data?.detail === 'string' ? data.detail : 'Something went wrong. Please try again.');
-  return data;
-}
-
 const show = (...kids) => app.replaceChildren(h('div', { className: 'stack' }, ...kids));
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const back = (href, label) => h('a', { className: 'button plain', style: 'margin-left:-.6rem; gap:.2rem', href }, icon('back'), label);
@@ -64,9 +52,18 @@ function guard(fn) {
 }
 
 const player = new Audio();
-function play(url) {
+let playing = null; // what was last asked for; making a clip can take a moment
+const play = guard(async path => {
+  playing = path;
+  hush(path);
+  const url = await sound(path);
+  if (playing !== path) return;
   player.src = url;
-  return player.play().catch(() => {}); // blocked until the first tap, e.g. after a refresh
+  await player.play().catch(() => {}); // blocked until the first tap, e.g. after a refresh
+});
+function hush(next = null) {
+  playing = next;
+  player.pause();
 }
 
 // --- Flags -----------------------------------------------------------------
@@ -134,7 +131,30 @@ async function home() {
     lists.length > 0 && h('ul', { className: 'rows' }, lists.map(l => h('li', {}, h('a', { href: `#/list/${l.id}` },
       h('b', { className: 'label' }, l.name), h('span', { className: 'count' }, `${l.done} of ${l.total}`), icon('next'))))),
     form,
+    h('div', { className: 'row', style: 'margin-left:-.6rem' },
+      lists.length > 0 && h('button', { type: 'button', className: 'plain', onclick: guard(saveBackup) }, 'Back up'),
+      inBrowser && restoreButton()),
   );
+}
+
+async function saveBackup() {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(await api('/backup'))], { type: 'application/json' }));
+  h('a', { href: url, download: `spelling-backup-${new Date().toLocaleDateString('en-CA')}.json` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+function restoreButton() {
+  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, 'aria-label': 'Backup file' });
+  file.onchange = guard(async () => {
+    if (!file.files[0]) return;
+    let json;
+    try { json = JSON.parse(await file.files[0].text()); } catch { json = null; }
+    file.value = '';
+    const added = await api('/restore', { method: 'POST', json });
+    await home();
+    toast(`Added ${plural(added, 'list')}.`);
+  });
+  return [h('button', { type: 'button', className: 'plain', onclick: () => file.click() }, 'Restore'), file];
 }
 
 // --- One list --------------------------------------------------------------
@@ -290,7 +310,7 @@ async function quizPage(id, mode) {
   }
 
   const base = `/lists/${id}/${mode}`;
-  const sound = `/api/words/${q.word_id}/audio`;
+  const spoken = `/words/${q.word_id}/audio`;
   const flags = flagPair(q.word_id, q.flag, () => {
     document.querySelector('.ask')?.remove();
     if (!finished) input.focus();
@@ -308,12 +328,13 @@ async function quizPage(id, mode) {
   const override = h('button', { type: 'button', className: 'plain' }, 'Mark correct');
   let instruction = '';
   const showInstruction = () => {
-    if (!missed) status.replaceChildren(h('span', { className: 'gray' }, input.value ? '' : instruction));
+    if (!missed) status.replaceChildren(h('span', { className: 'gray' }, input.value ? '' : waiting.message || instruction));
   };
+  waiting.onchange = showInstruction;
   const verdict = (good, ...rest) => status.replaceChildren(
     h('span', { className: 'badge ' + (good ? 'good' : 'bad') }, icon(good ? 'check' : 'x')), ...rest);
-  const playButton = h('button', { type: 'button', className: 'play', 'aria-label': 'Play word', onclick: () => { play(sound); input.focus(); } }, icon('play'));
-  player.onplaying = () => playButton.classList.toggle('on', player.src.endsWith(sound));
+  const playButton = h('button', { type: 'button', className: 'play', 'aria-label': 'Play word', onclick: () => { play(spoken); input.focus(); } }, icon('play'));
+  player.onplaying = () => playButton.classList.toggle('on', playing === spoken);
   player.onpause = player.onended = () => playButton.classList.remove('on');
 
   let finished = false;
@@ -350,18 +371,19 @@ async function quizPage(id, mode) {
 
   // Mic: the button leaves it on; holding space listens just while held.
   const micButton = h('button', { type: 'button', className: 'icon mic' }, icon('mic'));
-  function drawMic(on) {
+  function drawMic(on, ready = true) {
     micButton.classList.toggle('on', on);
     micButton.setAttribute('aria-pressed', String(wantsMic()));
     micButton.title = micButton.ariaLabel = wantsMic() ? 'Turn microphone off' : 'Turn microphone on';
-    instruction = (on ? 'Say each letter' : matchMedia('(hover: hover)').matches && navigator.mediaDevices ? 'Type, or hold space and spell' : 'Type the word')
+    instruction = (on ? (ready ? 'Say each letter' : 'Getting the microphone ready…') : matchMedia('(hover: hover)').matches && navigator.mediaDevices ? 'Type, or hold space and spell' : 'Type the word')
       + (q.verified ? '' : ' · Pronunciation not verified');
     showInstruction();
   }
   async function listen() {
-    drawMic(true);
+    drawMic(true, Boolean(mic?.opened));
     try { await openMic(); } catch (e) { drawMic(false); throw e; }
     if (question !== me || finished) return;
+    drawMic(true);
     before = retry ? '' : input.value;
     mic.start();
   }
@@ -390,7 +412,7 @@ async function quizPage(id, mode) {
     async press() {
       if (held || finished || busy || wantsMic() || !navigator.mediaDevices) return;
       held = true;
-      player.pause();
+      hush();
       try { await listen(); } catch (e) { held = false; throw e; }
       if (!held && mic?.listening) { await mic.stop(); drawMic(false); } // let go while the mic was opening
     },
@@ -460,14 +482,14 @@ async function quizPage(id, mode) {
   });
   giveUp.onclick = once(async () => {
     finish(await api(base + '/give-up', { method: 'POST', json: { word_id: q.word_id } }), 'Missed', false);
-    play(sound);
+    play(spoken);
   });
 
   drawMic(wantsMic());
   if (missed) verdict(false, h('b', {}, 'Try again'), override, giveUp);
   show(top, form);
   input.focus();
-  play(sound);
+  play(spoken);
   if (wantsMic() && navigator.mediaDevices) guard(listen)();
 }
 
@@ -499,13 +521,13 @@ function hints(q, refocus) {
     const open = button.getAttribute('aria-pressed') === 'true';
     buttons.forEach(b => b.setAttribute('aria-pressed', 'false'));
     refocus();
-    if (open) { player.pause(); return card.replaceChildren(); }
+    if (open) { hush(); return card.replaceChildren(); }
     button.setAttribute('aria-pressed', 'true');
     const { text } = await api(`/words/${q.word_id}/${kind}`);
     const [, part, rest] = kind === 'definition' ? text.match(/^([a-z][a-z ,]{2,24}): (.*)$/s) ?? [, '', text] : [, '', text];
     const pieces = (rest[0].toUpperCase() + rest.slice(1)).split('_____').flatMap((s, i) => i ? [h('span', { className: 'blank', role: 'img', 'aria-label': 'blank' }), s] : [s]);
     card.replaceChildren(h('p', { className: 'card' }, part && h('small', {}, part), pieces));
-    play(`/api/words/${q.word_id}/${kind}/audio`);
+    play(`/words/${q.word_id}/${kind}/audio`);
   }) }, label));
   return h('div', { className: 'hints' }, h('div', { className: 'segments' }, buttons), card);
 }
@@ -544,7 +566,7 @@ const route = guard(async () => {
   question = null;
   document.querySelector('.ask')?.remove();
   closeMic();
-  player.pause();
+  hush();
   scrollTo(0, 0);
   const [, page, id, mode] = location.hash.slice(1).split('/');
   if (page === 'list') await listPage(id);

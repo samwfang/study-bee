@@ -177,3 +177,15 @@ def covered(con, list_id, mode):
     run = get_run(con, list_id, mode)
     return [dict(id=w["id"], text=w["text"], flag=w["flag"], missed=w["wrong"] > 0) for w in pool(con, run)
             if w["id"] != run["current_word"] and (w["status"] == "done" or mode == "endless" and w["seen"])]
+
+
+def export(con, list_id, name):
+    """One list as the browser version stores it (web/src/quiz.js)."""
+    words = con.execute("SELECT id, text, flag, streak FROM words WHERE list_id = ? ORDER BY id", (list_id,))
+    runs = {}
+    for r in con.execute("SELECT * FROM runs WHERE list_id = ?", (list_id,)).fetchall():
+        seen = con.execute("SELECT word_id, status, needed, due, seen, wrong, last FROM run_words WHERE run_id = ?", (r["id"],))
+        runs[r["mode"]] = {"turn": r["turn"], "current": r["current_word"], "misses": r["misses"],
+                           "lastReview": bool(r["last_review"]), "flagBefore": r["flag_before"], "next": [],
+                           "words": {s["word_id"]: {k: s[k] for k in s.keys() if k != "word_id"} for s in seen}}
+    return {"id": list_id, "name": name, "words": [dict(w) for w in words], "runs": runs}

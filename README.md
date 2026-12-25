@@ -1,5 +1,22 @@
 # Spelling practice
 
+**Use it at https://samwfang.github.io/study-bee/**. It runs entirely in the browser. Lists and progress stay in that
+browser, so use *Back up* and *Restore* to move them.
+
+## Browser version (`web/`)
+
+It shares its screens with the desktop version (`app/static/`) and replaces the server with `web/src/backend.js`.
+The quiz rules exist twice, in `app/quiz.py` and `web/src/quiz.js`: change both.
+
+- `web/build.sh` builds `web/dist`, plain files any web server can host. Needs Node and `pip install nltk`, with the
+  NLTK data `run.sh` downloads. Every push to `main` builds, tests and publishes it (`.github/workflows/pages.yml`).
+- The voice is the same Kokoro model, compressed (90 MB, downloaded once). Listening uses the small Vosk model (40 MB,
+  downloaded when the microphone is first used), which mishears a little more than the desktop one.
+- Definitions come from Free Dictionary, else WordNet. Example sentences come from WordNet, Free Dictionary and Tatoeba.
+- Tests: `cd web && npm test`. Credits: `web/credits.txt`.
+
+## Desktop version
+
 Run `./run.sh`, then open http://localhost:8000. The first run on a new computer downloads about 500 MB.
 
 - **Pronunciation** (`app/lookup.py`): Merriam-Webster recording → Wiktionary recording → Kokoro voice reading
