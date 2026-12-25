@@ -11,7 +11,8 @@ The quiz rules exist twice, in `app/quiz.py` and `web/src/quiz.js`: change both.
 - `web/build.sh` builds `web/dist`, plain files any web server can host. Needs Node and `pip install nltk`, with the
   NLTK data `run.sh` downloads. Every push to `main` builds, tests and publishes it (`.github/workflows/pages.yml`).
 - The voice is the same Kokoro model, compressed (90 MB, downloaded once). Listening uses the small Vosk model (40 MB,
-  downloaded when the microphone is first used), which mishears a little more than the desktop one.
+  downloaded when the microphone is first used). *Settings > Listening > Better* adds the desktop version's larger model
+  (130 MB), which corrects the small one's letters a moment later (`web/src/ear.js`).
 - Definitions come from Free Dictionary, else WordNet. Example sentences come from WordNet, Free Dictionary and Tatoeba.
 - Tests: `cd web && npm test`. Credits: `web/credits.txt`.
 

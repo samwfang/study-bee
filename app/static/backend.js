@@ -1,5 +1,6 @@
 /** Talks to the app's own server. The browser-only version of this file is web/src/backend.js. */
 export const inBrowser = false;
+export const listening = null; // the server always uses the larger model
 export const waiting = { message: '', onchange() {} };
 const UNREACHABLE = "Can't reach the app. Is it still running?";
 

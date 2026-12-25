@@ -20,6 +20,8 @@ fetch tokenizer.json 77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b8610
 fetch vosk.zip 30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498 \
   https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip & pids+=($!)
 fetch tatoeba.tsv.bz2 "" https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences.tsv.bz2 & pids+=($!) # updated weekly
+fetch vosk-large.zip d9838b4aaa82a75c4a17f5aca300eaca129aaab2a7cbf951bafbb500eb9c4334 \
+  https://alphacephei.com/vosk/models/vosk-model-en-us-0.22-lgraph.zip & pids+=($!)
 npm ci --silent --no-audit --no-fund & pids+=($!)
 for pid in "${pids[@]}"; do wait "$pid"; done
 
@@ -29,13 +31,13 @@ cp ../app/static/* dist/
 cp src/*.js dist/ # src/backend.js replaces the server's
 cp .cache/{af_heart.bin,tokenizer.json} dist/models/
 cp .cache/kokoro.onnx dist/models/kokoro-82m-v1.0-q8.onnx
-"$python" build_models.py .cache dist/models
+"$python" build_models.py .cache dist
 "$python" build_data.py .cache dist/data
 
 lib=node_modules
 cp $lib/onnxruntime-web/dist/{ort.wasm.min.mjs,ort-wasm-simd-threaded.mjs,ort-wasm-simd-threaded.wasm} dist/lib/ort/
 cp $lib/pdfjs-dist/build/{pdf,pdf.worker}.min.mjs dist/lib/pdf/
-cp $lib/vosk-browser/dist/vosk.js $lib/phonemizer/dist/phonemizer.js $lib/heic-to/dist/heic-to.js dist/lib/
+cp $lib/phonemizer/dist/phonemizer.js $lib/heic-to/dist/heic-to.js dist/lib/
 cp credits.txt dist/
 touch dist/.nojekyll
 echo "Built web/dist ($(du -sh dist | cut -f1))"

@@ -1,27 +1,43 @@
-"""Repack the listening and photo-reading models for the browser. Usage: build_models.py CACHE_FOLDER OUTPUT_FOLDER"""
+"""Repack the listening and photo-reading models for the browser. Usage: build_models.py CACHE_FOLDER DIST_FOLDER"""
+import base64
 import gzip
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tarfile
 import zipfile
 from pathlib import Path
 
-cache, out = map(Path, sys.argv[1:])
+cache, dist = map(Path, sys.argv[1:])
+out = dist / "models"
 
 # vosk-browser wants a .tar.gz with one folder inside.
-with zipfile.ZipFile(cache / "vosk.zip") as z, gzip.open(out / "vosk-small-en-us-0.15.tar.gz", "wb", 6) as gz, \
-        tarfile.open(fileobj=gz, mode="w") as tar:
-    for info in z.infolist():
-        entry = tarfile.TarInfo("model/" + info.filename.split("/", 1)[1])
-        if info.is_dir():
-            entry.type, entry.mode = tarfile.DIRTYPE, 0o755
-            tar.addfile(entry)
-        else:
-            entry.size = info.file_size
-            with z.open(info) as f:
-                tar.addfile(entry, f)
+def repack(source, target):
+    with zipfile.ZipFile(cache / source) as z, gzip.open(out / target, "wb", 6) as gz, tarfile.open(fileobj=gz, mode="w") as tar:
+        for info in z.infolist():
+            entry = tarfile.TarInfo("model/" + info.filename.split("/", 1)[1])
+            if info.is_dir():
+                entry.type, entry.mode = tarfile.DIRTYPE, 0o755
+                tar.addfile(entry)
+            else:
+                entry.size = info.file_size
+                with z.open(info) as f:
+                    tar.addfile(entry, f)
+
+
+repack("vosk.zip", "vosk-small-en-us-0.15.tar.gz")
+repack("vosk-large.zip", "vosk-lgraph-en-us-0.22.tar.gz")
+
+# vosk-browser keeps every model in one store and loads all of it each time. Give each model its own.
+library = (Path(__file__).parent / "node_modules/vosk-browser/dist/vosk.js").read_text(encoding="utf-8")
+packed = max(re.findall(r"'([A-Za-z0-9+/=]{1000,})'", library), key=len)
+worker = base64.b64decode(packed)
+shared, separate = b'storagePath = "/vosk";', rb'storagePath = "/vosk" + modelUrl.replace(/[\W]/g, "_");'
+assert worker.count(shared) == 1
+library = library.replace(packed, base64.b64encode(worker.replace(shared, separate)).decode())
+(dist / "lib/vosk.js").write_text(library, encoding="utf-8")
 
 # The same photo-reading models the Python version uses, straight from its package.
 wheels = list(cache.glob("rapidocr-*.whl"))

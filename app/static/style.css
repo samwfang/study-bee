@@ -59,8 +59,13 @@ textarea { min-height: 9rem; resize: vertical; display: block; }
 .rows { list-style: none; margin: 0; padding: 0; border-radius: 1.1rem; background: var(--fill); overflow: hidden; }
 .rows li { display: flex; align-items: center; }
 .rows li + li { box-shadow: inset 0 1px var(--line); }
-.rows a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; padding: .95rem 1.1rem; transition: background .2s; }
-.rows a:hover { background: var(--fill-2); }
+.rows a, .rows label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; padding: .95rem 1.1rem; transition: background .2s; }
+.rows label { cursor: pointer; }
+.rows input { position: absolute; opacity: 0; width: 0; height: 0; padding: 0; }
+.rows label svg { opacity: 0; transition: opacity .2s; }
+.rows input:checked ~ svg { opacity: 1; }
+.rows label:has(:focus-visible) { outline: 2px solid #000; outline-offset: -3px; border-radius: 1.1rem; }
+.rows a:hover, .rows label:hover { background: var(--fill-2); }
 .rows a:focus-visible { outline-offset: -3px; border-radius: 1.1rem; }
 .rows b { font-weight: 600; display: block; overflow-wrap: anywhere; }
 .rows .label { flex: 1; min-width: 0; }

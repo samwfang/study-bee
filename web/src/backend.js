@@ -6,7 +6,7 @@ import { change, read } from './store.js';
 import { clip, dropWaiting, progress } from './voice.js';
 import { fold, hide, loadDictionaries, normalise } from './words.js';
 
-export { Ear } from './ear.js';
+export { Ear, listening } from './ear.js';
 export const inBrowser = true;
 export const waiting = { message: '', onchange() {} };
 progress.onchange = () => {

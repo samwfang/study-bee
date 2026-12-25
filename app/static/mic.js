@@ -72,7 +72,7 @@ export class Mic {
   async settle() {
     if (!this.ear || this.closed) return;
     await new Promise(done => {
-      const timer = setTimeout(done, 1500);
+      const timer = setTimeout(done, this.ear.patience ?? 1500);
       this.#ended = () => { clearTimeout(timer); done(); };
       this.ear.finish();
     });

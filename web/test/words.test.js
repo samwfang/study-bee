@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lettersFrom } from '../src/ear.js';
+import { Ear, lettersFrom } from '../src/ear.js';
 import { findBoxes } from '../src/boxes.js';
 import { joinPieces, pickWords } from '../src/importer.js';
 import { pickPhonetics, readFreeDictionary } from '../src/lookup.js';
@@ -88,3 +88,52 @@ test('the lead-in is cut at the right pause', () => {
 
 test('a sentence is split around the word', () =>
   assert.deepEqual(splitAround('Cat, category, cat.', 'cat'), [['', false], ['Cat', true], [', category, ', false], ['cat', true], ['.', false]]));
+
+/** A stand-in for Vosk: each recognizer replies only when told to. */
+function fakeModel() {
+  const recs = [];
+  return {
+    recs,
+    KaldiRecognizer: class {
+      on = (event, fn) => { (this.fns ??= {})[event] = fn; };
+      asked = 0;
+      acceptWaveformFloat() { this.asked++; }
+      retrieveFinalResult() { this.asked++; }
+      remove() {}
+      say(partial) { this.fns.partialresult({ result: { partial } }); }
+      settle(text) { this.fns.result({ result: { text } }); }
+      constructor() { recs.push(this); }
+    },
+  };
+}
+const PIECE = new Int16Array(1600).buffer;
+
+test('the larger model corrects the quick one without losing newer letters', () => {
+  const replies = [], ear = new Ear(r => replies.push(r));
+  const quick = fakeModel(), better = fakeModel();
+  ear.models = { quick, better };
+  ear.start(1);
+  const say = (rec, text) => rec.say(text);
+  ear.hear(PIECE); say(quick.recs[0], 'b h');
+  assert.equal(replies.at(-1).letters, 'bh'); // live, before the larger model has caught up
+  for (let i = 0; i < 7; i++) { ear.hear(PIECE); say(quick.recs[0], 'b h'); say(better.recs[0], 'b e h'); }
+  assert.equal(replies.at(-1).letters, 'beh');
+  ear.hear(PIECE); say(quick.recs[0], 'b h o');
+  assert.equal(replies.at(-1).letters, 'beho');
+  ear.finish();
+  quick.recs[0].settle('b h o');
+  assert.equal(replies.at(-1).end, false); // still waiting for the larger model
+  say(better.recs[0], 'b e h'); say(better.recs[0], 'b e h'); better.recs[0].settle('b e h o');
+  assert.deepEqual(replies.at(-1), { n: 1, letters: 'beho', end: true });
+});
+
+test('a slow model is never sent more than it can chew, and old audio is dropped', () => {
+  const ear = new Ear(() => {}), quick = fakeModel();
+  ear.models = { quick };
+  ear.start(1);
+  for (let i = 0; i < 50; i++) ear.hear(PIECE);
+  assert.equal(quick.recs[0].asked, 3);
+  ear.start(2);
+  quick.recs[0].say('x'); // a late answer for the previous word
+  assert.equal(quick.recs[0].asked, 3);
+});

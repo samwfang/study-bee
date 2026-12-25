@@ -1,4 +1,4 @@
-import { api, inBrowser, sound, waiting } from './backend.js';
+import { api, inBrowser, listening, sound, waiting } from './backend.js';
 import { Mic } from './mic.js';
 
 const app = document.getElementById('app');
@@ -133,7 +133,8 @@ async function home() {
     form,
     h('div', { className: 'row', style: 'margin-left:-.6rem' },
       lists.length > 0 && h('button', { type: 'button', className: 'plain', onclick: guard(saveBackup) }, 'Back up'),
-      inBrowser && restoreButton()),
+      inBrowser && restoreButton(),
+      listening && h('a', { className: 'button plain', href: '#/settings' }, 'Settings')),
   );
 }
 
@@ -155,6 +156,38 @@ function restoreButton() {
     toast(`Added ${plural(added, 'list')}.`);
   });
   return [h('button', { type: 'button', className: 'plain', onclick: () => file.click() }, 'Restore'), file];
+}
+
+// --- Settings (browser version) ---------------------------------------------
+
+const EARS = {
+  quick: ['Quick', 'Runs on any device'],
+  better: ['Better', 'Fewer mistakes, best on a computer. 130 MB download'],
+};
+
+function settingsPage() {
+  const note = h('p', { className: 'gray', role: 'status', style: 'min-height:1.5rem' });
+  const choose = guard(async name => {
+    const current = () => listening.choice === name && note.isConnected;
+    const ready = listening.choose(name);
+    note.textContent = name === 'better' ? 'Getting it ready…' : '';
+    try {
+      await ready;
+      if (current() && name === 'better') note.textContent = 'Ready';
+    } catch (e) {
+      if (current()) note.textContent = 'Not downloaded yet. Quick is used until it is.';
+      throw e;
+    }
+  });
+  const option = ([name, [title, about]]) => h('li', {}, h('label', {},
+    h('input', { type: 'radio', name: 'listening', checked: listening.choice === name, onchange: () => choose(name) }),
+    h('span', { className: 'label' }, h('b', {}, title), h('span', { className: 'gray' }, about)), icon('check')));
+  show(
+    h('div', {}, back('#/', 'Lists'), h('h1', { style: 'margin-top:.75rem' }, 'Settings')),
+    h('section', { className: 'stack tight' }, h('h2', {}, 'Listening'),
+      h('ul', { className: 'rows', role: 'radiogroup', 'aria-label': 'Listening' }, Object.entries(EARS).map(option)), note),
+  );
+  if (listening.choice === 'better') choose('better');
 }
 
 // --- One list --------------------------------------------------------------
@@ -571,6 +604,7 @@ const route = guard(async () => {
   const [, page, id, mode] = location.hash.slice(1).split('/');
   if (page === 'list') await listPage(id);
   else if (page === 'quiz') await quizPage(id, mode in MODES ? mode : 'standard');
+  else if (page === 'settings' && listening) settingsPage();
   else await home();
 });
 addEventListener('hashchange', route);
