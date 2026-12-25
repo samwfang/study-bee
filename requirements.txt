@@ -1,0 +1,16 @@
+fastapi
+uvicorn
+websockets
+python-multipart
+httpx
+pdfplumber
+pypdfium2
+pillow
+pillow-heif
+rapidocr
+onnxruntime
+kokoro-onnx
+soundfile
+vosk
+nltk
+pytest
