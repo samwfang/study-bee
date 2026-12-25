@@ -5,6 +5,7 @@ import { LEAD_IN, afterLeadIn, splitAround, tidy } from './speech.js';
 ort.env.wasm.wasmPaths = new URL('./lib/ort/', import.meta.url).href;
 ort.env.wasm.numThreads = 1; // more needs response headers that GitHub Pages can't send
 const MODEL = 'models/kokoro-82m-v1.0-q8.onnx';
+const MODEL_SIZE = 92361116; // GitHub Pages compresses it on the way, so content-length can't be used for progress
 const MODEL_CACHE = 'study-bee-voice-1';
 
 let voice;
@@ -16,7 +17,6 @@ async function download(url) {
   if (saved) return saved.arrayBuffer();
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  const total = +res.headers.get('content-length');
   const parts = [];
   let size = 0, told = 0;
   for (const reader = res.body.getReader(); ;) {
@@ -24,7 +24,7 @@ async function download(url) {
     if (done) break;
     parts.push(value);
     size += value.length;
-    if (total && size / total - told >= 0.01) postMessage({ loading: told = Math.min(1, size / total) });
+    if (size / MODEL_SIZE - told >= 0.01) postMessage({ loading: told = Math.min(1, size / MODEL_SIZE) });
   }
   const blob = new Blob(parts);
   await store?.put(url, new Response(blob)).catch(() => {});
@@ -34,8 +34,10 @@ async function download(url) {
 async function load() {
   postMessage({ loading: 0 });
   const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`); return r; };
-  const [model, style, tokenizer] = await Promise.all([
-    download(MODEL), get('models/af_heart.bin').then(r => r.arrayBuffer()), get('models/tokenizer.json').then(r => r.json())]);
+  const [model, style, tokenizer, engine] = await Promise.all([
+    download(MODEL), get('models/af_heart.bin').then(r => r.arrayBuffer()), get('models/tokenizer.json').then(r => r.json()),
+    get('lib/ort/ort-wasm-simd-threaded.wasm').then(r => r.arrayBuffer())]);
+  ort.env.wasm.wasmBinary = engine;
   return { session: await ort.InferenceSession.create(new Uint8Array(model)), style: new Float32Array(style), vocab: tokenizer.model.vocab };
 }
 
