@@ -127,7 +127,8 @@ async function home() {
     location.hash = `/list/${id}`;
   });
   show(
-    h('h1', { style: 'padding-top:2rem' }, 'Spelling'),
+    h('div', { style: 'padding-top:2rem' }, h('h1', {}, 'Study Bee'),
+      h('h2', { className: 'gray', style: 'margin-top:.5rem' }, 'Spelling Bee Study Tool')),
     lists.length > 0 && h('ul', { className: 'rows' }, lists.map(l => h('li', {}, h('a', { href: `#/list/${l.id}` },
       h('b', { className: 'label' }, l.name), h('span', { className: 'count' }, `${l.done} of ${l.total}`), icon('next'))))),
     form,
